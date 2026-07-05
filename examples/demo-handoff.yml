@@ -1,0 +1,47 @@
+# Safe demo workflow for local handoff testing.
+# Provider and model values are suggestions only; edit .agentbridge/config.json
+# if your local CLI aliases differ.
+version: 1
+name: demo-handoff
+
+steps:
+  - id: research
+    provider: claude
+    model: sonnet
+    mode: research
+    prompt: |
+      Inspect the project structure and summarize what the README communicates today.
+      Do not modify files.
+
+  - id: implementation
+    provider: codex
+    model: gpt-5.5
+    mode: write
+    input_from:
+      - research
+    continue_on_error: false
+    prompt: |
+      Suggest a small README wording improvement based on the research context.
+      Keep the suggestion non-destructive and avoid editing files unless explicitly asked.
+
+  - id: review
+    provider: gemini
+    model: gemini-pro
+    mode: review
+    input_from:
+      - implementation
+    continue_on_error: false
+    prompt: |
+      Review the proposed wording improvement for clarity, accuracy, and unsupported claims.
+      Do not modify files.
+
+  - id: fix
+    provider: claude
+    model: sonnet
+    mode: fix
+    input_from:
+      - review
+    continue_on_error: false
+    prompt: |
+      Summarize any final safe wording adjustment after review.
+      Do not modify files.

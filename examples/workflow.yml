@@ -1,0 +1,46 @@
+# Example only. Provider and model values are configurable per machine and may
+# not match installed CLI aliases. The default auth mode is subscription CLI login.
+version: 1
+name: sample-multi-provider-handoff
+
+steps:
+  - id: research
+    provider: claude
+    model: sonnet # example alias; configure for the local Claude Code CLI
+    mode: research
+    prompt: |
+      Inspect the repository and produce an implementation plan.
+      Do not modify files in this step.
+
+  - id: implementation
+    provider: codex
+    model: gpt-5.5 # example placeholder; configure for the local Codex CLI
+    mode: write
+    input_from:
+      - research
+    continue_on_error: false
+    prompt: |
+      Implement the approved plan using the handoff context from the research step.
+      Keep changes scoped and update relevant docs.
+
+  - id: review
+    provider: gemini
+    model: gemini-default # example placeholder; configure for the local Gemini CLI
+    mode: review
+    input_from:
+      - implementation
+    continue_on_error: false
+    prompt: |
+      Review the implementation for bugs, missing tests, security issues, and unclear docs.
+      Produce actionable findings only.
+
+  - id: fix
+    provider: claude
+    model: sonnet # example alias; configure for the local Claude Code CLI
+    mode: fix
+    input_from:
+      - review
+    continue_on_error: false
+    prompt: |
+      Address confirmed review findings.
+      Preserve user changes and avoid destructive git commands.

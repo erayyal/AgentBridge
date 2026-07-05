@@ -1,0 +1,12 @@
+.agentbridge/
+/agentbridge
+bin/
+dist/
+tmp/
+*.tmp
+*.log
+coverage.out
+*.coverprofile
+.DS_Store
+.idea/
+.vscode/
