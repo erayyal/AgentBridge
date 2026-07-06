@@ -2,33 +2,95 @@
 
 Local multi-provider AI coding workflow orchestrator for Claude Code, Codex, and Gemini CLI.
 
-AgentBridge gives local CLI coding agents a shared workflow and session layer. It can run a prompt through one provider, preserve normalized handoff artifacts, and continue the same task through another provider without relying on a hosted service.
+[![CI](https://github.com/erayyal/AgentBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/erayyal/AgentBridge/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/erayyal/AgentBridge?include_prereleases&label=release)](https://github.com/erayyal/AgentBridge/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.26+-00ADD8.svg)](go.mod)
 
-## Why This Exists
+AgentBridge is a local CLI layer for developers who already use multiple AI coding agents. It lets you run Claude Code, Codex, and Gemini CLI in a shared workflow, save normalized session artifacts, and hand context from one provider to the next without copying everything manually.
 
-Developers often use more than one coding agent CLI. Each tool has different strengths, but moving a task between them usually means copying context manually. AgentBridge keeps that handoff local and repeatable:
+It does not replace those provider CLIs. It orchestrates them.
 
-- one workflow file,
-- provider adapters behind a common interface,
-- session summaries and handoff context on disk,
-- local usage estimates,
-- no cloud service by default.
+## Languages
+
+| Language | Summary |
+| --- | --- |
+| [English](#what-agentbridge-does) | Main documentation. |
+| [Türkçe](#türkçe-özet) | Kısa açıklama ve başlangıç komutları. |
+| [Deutsch](#deutsche-kurzfassung) | Kurze Beschreibung und Einstieg. |
+| [Español](#resumen-en-español) | Resumen breve e inicio rápido. |
+| [Français](#résumé-en-français) | Résumé court et démarrage rapide. |
+
+## What AgentBridge Does
+
+| You need | AgentBridge gives you |
+| --- | --- |
+| Move a task between coding agents | Session summaries and handoff context files |
+| Test local provider commands safely | `dry-run` and guarded `smoke-test` |
+| Avoid API-key setup for the main flow | Existing local CLI login is used |
+| Keep workflows repeatable | YAML workflow files and provider profiles |
+| Review what happened later | Markdown and JSON artifacts per session step |
+| Track local activity | Local estimates, without claiming exact provider quota |
+
+## What It Does Not Do
+
+- It is not a hosted SaaS service.
+- It is not an official product of Anthropic, OpenAI, Google, or any provider.
+- It does not require provider API keys for the main workflow.
+- It does not claim exact remaining subscription quota unless a provider CLI exposes it directly.
+- It does not commit, reset, discard, force-push, or intentionally modify git history.
 
 ## Features
 
 - Local-first Go CLI.
-- Provider adapters for Claude Code, OpenAI Codex, and Gemini CLI.
-- Subscription CLI login by default; no OpenAI, Anthropic, or Gemini API keys required for the main flow.
+- Provider adapters for Claude Code, Codex, and Gemini CLI.
 - Configurable argv-based provider command templates in `.agentbridge/config.json`.
-- Config validation with warnings and errors.
-- Provider profiles for reusable provider/model/mode defaults.
+- Provider profiles for reusable provider, model, and mode defaults.
+- Interactive `ask` flow for terminal use.
 - `dry-run` command preview before provider execution.
 - Guarded `smoke-test` command for real local provider checks.
-- Interactive `ask` flow when no flags are supplied.
-- Sequential workflow runner for `workflow.yml`.
-- Portable session artifacts: summaries, handoff context, provider result JSON, raw output, changed files, and git diff.
+- Sequential workflow runner for YAML handoffs.
+- Portable session artifacts: `summary.md`, `handoff-context.md`, `provider-result.json`, raw output, changed files, and git diff.
 - Local estimated usage tracking.
-- Non-destructive git status and diff capture.
+- GitHub Actions CI, release docs, troubleshooting docs, and issue templates.
+
+## Quick Start
+
+Run from source:
+
+```bash
+git clone https://github.com/erayyal/AgentBridge.git
+cd AgentBridge
+go run ./cmd/agentbridge --help
+```
+
+Initialize local runtime files:
+
+```bash
+go run ./cmd/agentbridge init
+go run ./cmd/agentbridge config validate
+go run ./cmd/agentbridge providers
+```
+
+Preview a provider command without calling it:
+
+```bash
+go run ./cmd/agentbridge dry-run \
+  --profile codex-gpt55 \
+  --prompt "Say only: AgentBridge OK"
+```
+
+Run the interactive prompt flow:
+
+```bash
+go run ./cmd/agentbridge ask
+```
+
+Run the demo workflow:
+
+```bash
+go run ./cmd/agentbridge run examples/demo-handoff.yml
+```
 
 ## Installation From Source
 
@@ -44,47 +106,28 @@ go test ./...
 go build -o bin/agentbridge ./cmd/agentbridge
 ```
 
-Run from source:
+Use the binary:
 
 ```bash
-go run ./cmd/agentbridge --help
+./bin/agentbridge --help
+./bin/agentbridge init
 ```
 
-## Quick Start
+Cross-platform release build examples are in [docs/RELEASE.md](docs/RELEASE.md).
 
-```bash
-go run ./cmd/agentbridge init
-go run ./cmd/agentbridge config validate
-go run ./cmd/agentbridge providers
-go run ./cmd/agentbridge dry-run --provider claude --mode research --prompt "Say only: AgentBridge OK"
-go run ./cmd/agentbridge smoke-test --provider claude --prompt "Say only: AgentBridge OK" --timeout 60s
-go run ./cmd/agentbridge ask
-go run ./cmd/agentbridge run examples/demo-handoff.yml
-go run ./cmd/agentbridge sessions
-go run ./cmd/agentbridge usage
-```
+## Provider Setup
 
-`agentbridge init` creates:
+AgentBridge expects provider CLIs to be installed and authenticated outside AgentBridge.
 
-```text
-.agentbridge/
-  config.json
-  logs/
-  sessions/
-  usage.json
-```
+| Provider integration | Expected executable | Default command template |
+| --- | --- | --- |
+| Claude Code | `claude` | `claude -p "{{prompt}}"` |
+| Codex | `codex` | `codex exec --sandbox workspace-write "{{prompt}}"` |
+| Gemini CLI | `gemini` | `gemini -p "{{prompt}}"` |
 
-## Provider Setup Expectations
+AgentBridge assumes existing local CLI subscription login. It does not infer auth status unless the provider CLI reports it directly.
 
-Install and authenticate provider CLIs yourself:
-
-- `claude`
-- `codex`
-- `gemini`
-
-AgentBridge assumes existing local CLI subscription login. It does not claim auth status unless a provider CLI directly reports it. It does not require API keys for the main workflow.
-
-Default command templates from `init`:
+Default configuration created by `agentbridge init`:
 
 ```json
 {
@@ -111,9 +154,11 @@ Default command templates from `init`:
 }
 ```
 
-Model values are suggestions only. Provider/model availability can vary by CLI version and subscription. Edit `.agentbridge/config.json` to match your local CLI syntax.
+Model names are suggestions only. Provider CLI versions, subscriptions, and supported model names can change. Edit `.agentbridge/config.json` to match your local setup.
 
-Default profiles from `init`:
+## Provider Profiles
+
+Profiles are shortcuts for common provider, model, and mode combinations.
 
 ```json
 {
@@ -137,83 +182,87 @@ Default profiles from `init`:
 }
 ```
 
-Profiles are suggestions only. Explicit flags override profile values.
-
-## Commands
-
-Initialize local storage:
+Explicit flags override profile values:
 
 ```bash
-agentbridge init
+agentbridge dry-run \
+  --profile claude-sonnet \
+  --mode review \
+  --prompt "Review the project README for unsupported claims."
 ```
 
-Validate configuration:
+## Command Guide
+
+| Command | Purpose |
+| --- | --- |
+| `agentbridge init` | Create `.agentbridge/` config, session, log, and usage files |
+| `agentbridge config validate` | Validate `.agentbridge/config.json` |
+| `agentbridge providers` | Check provider executable availability |
+| `agentbridge dry-run` | Show the exact command that would run without calling the provider |
+| `agentbridge smoke-test` | Call one real provider CLI with a safe prompt |
+| `agentbridge ask` | Run one provider step; interactive when no flags are supplied |
+| `agentbridge run <workflow.yml>` | Run a sequential handoff workflow |
+| `agentbridge sessions` | List local sessions |
+| `agentbridge show <session-id>` | Inspect one session |
+| `agentbridge usage` | Show local estimated usage |
+
+## Common Examples
+
+Validate config:
 
 ```bash
 agentbridge config validate
 ```
 
-Check provider executables:
+Check providers:
 
 ```bash
 agentbridge providers
 ```
 
-Preview a provider command without running it:
+Dry-run Claude:
 
 ```bash
-agentbridge dry-run --provider codex --mode research --prompt "Say only: AgentBridge OK"
+agentbridge dry-run \
+  --provider claude \
+  --mode research \
+  --prompt "Say only: AgentBridge OK"
 ```
 
-Preview using a profile:
+Dry-run Codex with a profile:
 
 ```bash
-agentbridge dry-run --profile claude-sonnet --prompt "Say only: AgentBridge OK"
+agentbridge dry-run \
+  --profile codex-gpt55 \
+  --prompt "Say only: AgentBridge OK"
 ```
 
-Run a real provider smoke test:
+Run a guarded provider smoke test:
 
 ```bash
-agentbridge smoke-test --provider claude --prompt "Say only: AgentBridge OK" --timeout 60s
+agentbridge smoke-test \
+  --provider codex \
+  --prompt "Say only: AgentBridge OK" \
+  --timeout 60s
 ```
 
-Use `--yes` for non-interactive smoke tests:
+Run smoke-test non-interactively:
 
 ```bash
-agentbridge smoke-test --provider gemini --prompt "Say only: AgentBridge OK" --timeout 60s --yes
+agentbridge smoke-test \
+  --profile gemini-reviewer \
+  --prompt "Say only: AgentBridge OK" \
+  --timeout 60s \
+  --yes
 ```
 
-Interactive ask flow:
+Start interactive ask:
 
 ```bash
 agentbridge ask
 ```
 
-Flag-based ask:
-
-```bash
-agentbridge ask \
-  --provider claude \
-  --model sonnet \
-  --mode research \
-  --prompt "Inspect this repository and summarize the next implementation step."
-```
-
-Profile-based ask:
-
-```bash
-agentbridge ask \
-  --profile gemini-reviewer \
-  --prompt "Review the README for unsupported claims."
-```
-
 Run a workflow:
-
-```bash
-agentbridge run examples/workflow.yml
-```
-
-Run the safer demo handoff workflow:
 
 ```bash
 agentbridge run examples/demo-handoff.yml
@@ -226,38 +275,27 @@ agentbridge sessions
 agentbridge show <session-id>
 ```
 
-Show local estimated usage:
-
-```bash
-agentbridge usage
-```
-
 ## How To Test Your Local Providers
 
-Claude:
+Start with dry-run. It does not call the provider CLI:
 
 ```bash
-agentbridge dry-run --provider claude --mode research --prompt "Say only: AgentBridge OK"
+agentbridge dry-run --provider claude --prompt "Say only: AgentBridge OK"
+agentbridge dry-run --provider codex --prompt "Say only: AgentBridge OK"
+agentbridge dry-run --provider gemini --prompt "Say only: AgentBridge OK"
+```
+
+Then run smoke tests for the CLIs available on your machine:
+
+```bash
 agentbridge smoke-test --provider claude --prompt "Say only: AgentBridge OK" --timeout 60s
-```
-
-Codex:
-
-```bash
-agentbridge dry-run --provider codex --mode research --prompt "Say only: AgentBridge OK"
 agentbridge smoke-test --provider codex --prompt "Say only: AgentBridge OK" --timeout 60s
-```
-
-Gemini:
-
-```bash
-agentbridge dry-run --provider gemini --mode research --prompt "Say only: AgentBridge OK"
 agentbridge smoke-test --provider gemini --prompt "Say only: AgentBridge OK" --timeout 60s
 ```
 
-If a provider command fails, inspect the saved `provider-result.json` and `raw-output.txt` under `.agentbridge/sessions/`.
+Use `--yes` in CI-like or non-interactive environments. If a provider fails, inspect `provider-result.json` and `raw-output.txt` under `.agentbridge/sessions/`.
 
-See [Troubleshooting](docs/TROUBLESHOOTING.md) for provider CLI, config, smoke-test, usage, session, and git-diff issues.
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for CLI not found, login, timeout, config, smoke-test, usage, session, and git-diff issues.
 
 ## Workflow YAML Example
 
@@ -289,9 +327,11 @@ steps:
     prompt: Review the implementation for bugs and missing tests.
 ```
 
-## Session Handoff
+The safer demo workflow lives at [examples/demo-handoff.yml](examples/demo-handoff.yml).
 
-Each step writes artifacts under:
+## Session Artifacts
+
+Every provider step writes a normalized artifact folder:
 
 ```text
 .agentbridge/sessions/<session-id>/steps/<step>/
@@ -303,37 +343,63 @@ Each step writes artifacts under:
   git-diff.patch
 ```
 
-`summary.md` is the compact human-readable step summary. `handoff-context.md` is the portable context intended for the next provider. `provider-result.json` stores structured process metadata such as exit code, timestamps, sanitized command, stdout, and stderr.
+The important files:
 
-## Usage Tracking Limitations
+| File | Purpose |
+| --- | --- |
+| `summary.md` | Human-readable step summary |
+| `handoff-context.md` | Portable context for the next provider |
+| `provider-result.json` | Structured command metadata, status, stdout, stderr, and timing |
+| `raw-output.txt` | Raw provider output for local inspection |
+| `changed-files.txt` | Git changed file list when available |
+| `git-diff.patch` | Git diff when available |
 
-`agentbridge usage` reports local estimates from `.agentbridge/usage.json`.
+## Usage Tracking
 
-AgentBridge does not claim exact remaining subscription quota unless a provider CLI explicitly exposes that value in documented output. Most provider CLIs do not expose exact remaining quota, so treat AgentBridge usage as local activity history, not billing or quota truth.
+`agentbridge usage` reads local estimates from `.agentbridge/usage.json`.
+
+This is activity tracking, not billing truth. Most provider CLIs do not expose exact remaining subscription quota, so AgentBridge does not claim exact remaining quota unless a provider CLI exposes it directly.
+
+More detail: [docs/USAGE_TRACKING.md](docs/USAGE_TRACKING.md).
 
 ## Privacy And Security
 
 - No cloud service is used by default.
-- API keys are not required for the main flow.
-- Provider commands are executed with argv arrays through `exec.Command`, not shell string interpolation.
+- API keys are not required for the main workflow.
+- Provider commands run through argv arrays with `exec.Command`, not shell string interpolation.
 - Session artifacts and raw provider output stay local.
-- AgentBridge captures git status and diff when inside a git repository.
-- AgentBridge does not commit, reset, discard files, force push, or run destructive git commands.
+- Git status and diff capture are read-only.
+- AgentBridge does not commit, reset, discard files, force-push, or intentionally rewrite git history.
 - Do not put secrets in prompts, workflow files, provider command templates, examples, or session artifacts.
+
+More detail: [docs/SECURITY.md](docs/SECURITY.md).
+
+## Documentation
+
+| Document | Topic |
+| --- | --- |
+| [docs/PROVIDERS.md](docs/PROVIDERS.md) | Provider command templates and CLI assumptions |
+| [docs/WORKFLOW_SPEC.md](docs/WORKFLOW_SPEC.md) | Workflow YAML structure |
+| [docs/SESSION_CONTEXT.md](docs/SESSION_CONTEXT.md) | Session and handoff artifact model |
+| [docs/USAGE_TRACKING.md](docs/USAGE_TRACKING.md) | Local usage estimates and limits |
+| [docs/SECURITY.md](docs/SECURITY.md) | Privacy and security model |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common local failures |
+| [docs/RELEASE.md](docs/RELEASE.md) | Release build checklist |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Planned direction |
 
 ## Roadmap
 
 Near-term:
 
-- Harden provider command templates through real CLI testing.
-- Improve workflow validation messages.
-- Add release binaries and checksums.
-- Add optional richer TUI flows only where they reduce friction.
+- More real CLI compatibility testing.
+- Clearer workflow validation messages.
+- Release binaries and checksums.
+- Optional richer terminal UI only where it reduces friction.
 
 Later:
 
-- Optional provider SDK/API-key mode behind adapters.
-- Optional persistent DB if filesystem storage becomes limiting.
+- Optional provider SDK or API-key mode behind adapters.
+- Optional persistent storage if filesystem storage becomes limiting.
 - Homebrew formula after release artifact names stabilize.
 
 Non-goals for v0.1.0:
@@ -357,4 +423,100 @@ go build ./cmd/agentbridge
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE).
+
+---
+
+## Türkçe Özet
+
+AgentBridge, Claude Code, Codex ve Gemini CLI kullanan geliştiriciler için yerel bir iş akışı katmanıdır. Amaç, bir görevi bir sağlayıcıdan diğerine taşırken bağlamı elle kopyalamadan devam edebilmektir.
+
+Kısaca:
+
+- Yerel çalışır; varsayılan olarak bulut servisi kullanmaz.
+- Ana akış için API key istemez.
+- Mevcut CLI girişlerinizi kullanır.
+- Her adım için özet, handoff context, provider sonucu, raw output ve git diff artefact’leri üretir.
+- Kalan kota konusunda kesin iddia vermez; yalnızca yerel kullanım tahmini tutar.
+
+Başlangıç:
+
+```bash
+git clone https://github.com/erayyal/AgentBridge.git
+cd AgentBridge
+go run ./cmd/agentbridge init
+go run ./cmd/agentbridge config validate
+go run ./cmd/agentbridge providers
+go run ./cmd/agentbridge ask
+```
+
+Önce güvenli deneme:
+
+```bash
+go run ./cmd/agentbridge dry-run --profile codex-gpt55 --prompt "Say only: AgentBridge OK"
+```
+
+Gerçek provider testi:
+
+```bash
+go run ./cmd/agentbridge smoke-test --profile codex-gpt55 --prompt "Say only: AgentBridge OK" --timeout 60s
+```
+
+## Deutsche Kurzfassung
+
+AgentBridge ist eine lokale CLI-Schicht für Entwickler, die Claude Code, Codex und Gemini CLI zusammen in wiederholbaren Workflows nutzen möchten.
+
+- Keine Cloud-Orchestrierung standardmäßig.
+- Keine API-Schlüssel für den Hauptablauf erforderlich.
+- Provider-Befehle bleiben in `.agentbridge/config.json` konfigurierbar.
+- Jede Ausführung speichert lokale Session-Artefakte für Übergaben zwischen Providern.
+- Nutzungszahlen sind lokale Schätzungen, keine exakten Kontingente.
+
+Start:
+
+```bash
+git clone https://github.com/erayyal/AgentBridge.git
+cd AgentBridge
+go run ./cmd/agentbridge init
+go run ./cmd/agentbridge dry-run --profile codex-gpt55 --prompt "Say only: AgentBridge OK"
+```
+
+## Resumen En Español
+
+AgentBridge es una capa CLI local para coordinar flujos de trabajo entre Claude Code, Codex y Gemini CLI.
+
+- Funciona localmente por defecto.
+- No requiere API keys para el flujo principal.
+- Usa los inicios de sesión existentes de cada CLI.
+- Guarda artefactos de sesión para pasar contexto entre proveedores.
+- El uso mostrado es una estimación local, no una cuota exacta.
+
+Inicio rápido:
+
+```bash
+git clone https://github.com/erayyal/AgentBridge.git
+cd AgentBridge
+go run ./cmd/agentbridge init
+go run ./cmd/agentbridge providers
+go run ./cmd/agentbridge ask
+```
+
+## Résumé En Français
+
+AgentBridge est une couche CLI locale pour orchestrer des workflows entre Claude Code, Codex et Gemini CLI.
+
+- Fonctionne localement par défaut.
+- Ne demande pas de clés API pour le flux principal.
+- Utilise les connexions CLI déjà configurées.
+- Écrit des artefacts de session pour transmettre le contexte entre fournisseurs.
+- Le suivi d’usage est une estimation locale, pas un quota exact.
+
+Démarrage rapide:
+
+```bash
+git clone https://github.com/erayyal/AgentBridge.git
+cd AgentBridge
+go run ./cmd/agentbridge init
+go run ./cmd/agentbridge config validate
+go run ./cmd/agentbridge dry-run --profile codex-gpt55 --prompt "Say only: AgentBridge OK"
+```
